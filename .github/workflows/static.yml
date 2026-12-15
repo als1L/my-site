@@ -1,35 +1,47 @@
 name: CI/CD to GitHub Pages
 
+# Триггер: запускать при push в ветку main
 on:
   push:
     branches: [main]
 
+# Права для токена GITHUB_TOKEN, который используется внутри workflow
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: read # читать код репозитория
+  pages: write # публиковать на GitHub Pages
+  id-token: write # выпускать OIDC-токен для deploy-pages
 
+# Список задач
 jobs:
+
+# ---- Джоба 1: CI (тестирование) ----
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest # запускаем на свежей виртуальной машине Ubuntu
     steps:
+    # Шаг 1: клонировать репозиторий в раннер
       - uses: actions/checkout@v4
+      # Шаг 2: установить Node.js версии 20
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+           # Шаг 3: запустить наш тест-скрипт
       - name: Run tests
         run: node test.mjs
 
+# ---- Джоба 2: CD (деплой) ----
   deploy:
-    needs: test
+    needs: test # запускать только если джоба test завершилась успешно
     runs-on: ubuntu-latest
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: github-pages # привязка к окружению GitHub Pages
+      url: ${{ steps.deployment.outputs.page_url }} # URL сайта (берётся из вывода шага deployment)
     steps:
+    # Шаг 1: снова клонировать репозиторий (каждая джоба работает на чистом раннере)
       - uses: actions/checkout@v4
+       # Шаг 2: упаковать файлы сайта в артефакт Pages
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
-      - id: deployment
+          path: '.'  # берём всё из корня репозитория (там index.html)
+          # Шаг 3: опубликовать артефакт на GitHub Pages
+      - id: deployment # id нужен, чтобы выше взять steps.deployment.outputs.page_url
         uses: actions/deploy-pages@v4
