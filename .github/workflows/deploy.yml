@@ -1,20 +1,38 @@
-name: Deploy to GitHub Pages
-
-on:
-  push:
-    branches: [main]
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-jobs:
+  # Имя джобы. Произвольное, но именно на него ссылается needs: test выше.
   deploy:
+    # Условие запуска: джоба deploy стартует ТОЛЬКО после того, 
+    # как джоба test завершилась успешно (зелёная галочка).
+    # Если test упал (exit code 1), deploy даже не начнётся.
+    needs: test
+
+    # Запускаем на свежей виртуальной машине с последней Ubuntu.
+    # Важно: каждая джоба работает на своём чистом раннере, поэтому код нужно клонировать заново.
     runs-on: ubuntu-latest
+
+    # Привязка джобы к окружению GitHub Pages.
+    environment:
+      # Стандартное имя окружения для Pages (требуется для корректной работы деплоя).
+      name: github-pages
+      # URL, который отобразится в интерфейсе GitHub после деплоя.
+      # Берётся из вывода шага с id: deployment (ниже).
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    # Список шагов, выполняемых последовательно.
     steps:
+      # Шаг 1: Клонируем репозиторий в раннер.
+      # Без этого файлов проекта (index.html и др.) на раннере не будет.
       - uses: actions/checkout@v4
+
+      # Шаг 2: Упаковываем файлы сайта в специальный артефакт для GitHub Pages.
       - uses: actions/upload-pages-artifact@v3
         with:
+          # Указываем путь, откуда брать файлы.
+          # '.' — корень репозитория (там лежит index.html).
+          # В GitLab Pages аналог — папка public/, но в GitHub можно указать любой путь.
           path: '.'
-      - uses: actions/deploy-pages@v4
+
+      # Шаг 3: Публикуем упакованный артефакт на серверы GitHub Pages.
+      # id: deployment нужен, чтобы выше в environment.url можно было 
+      # обратиться к steps.deployment.outputs.page_url.
+      - id: deployment
+        uses: actions/deploy-pages@v4
